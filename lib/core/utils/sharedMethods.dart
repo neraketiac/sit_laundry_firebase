@@ -1497,24 +1497,49 @@ Future<void> computeBonus(
     int finalLoadReference =
         totalLoadForBonus > 0 ? totalLoadForBonus : sumFinalLoad;
 
-    // Record bonus: ONE entry per 10-load bracket above 20
-    // 21-30 = +50, 31-40 = +50, 41-50 = +50, etc.
-    // Each tier is recorded directly to EmployeeHist/Curr
+    // Record bonus: CUMULATIVE based on load brackets
+    // 21-25 = +25, 26-30 = +25, 31-40 = +50, 41-50 = +50, 51-60 = +50, etc.
+    // Multiple entries are recorded (one per bracket reached)
+    // Example: 27 loads = 2 entries (₱25 + ₱25 = ₱50 total)
     if (finalLoadReference > 20) {
-      // Calculate which brackets we've crossed into
-      // 21-30 = bracket 1, 31-40 = bracket 2, 41-50 = bracket 3, etc.
-      int bracketCount = ((finalLoadReference - 20) / 10).ceil();
-
       // Get employee name from mapEmpId
       final empName = mapEmpId[empId] ?? empId;
 
-      // Record ONE +50 entry for each bracket crossed
-      for (int bracket = 1; bracket <= bracketCount; bracket++) {
+      // Define brackets: [min, max, bonus amount]
+      final List<Map<String, int>> brackets = [];
+
+      // Add brackets based on load count
+      if (finalLoadReference >= 21)
+        brackets.add({'min': 21, 'max': 25, 'amount': 25});
+      if (finalLoadReference >= 26)
+        brackets.add({'min': 26, 'max': 30, 'amount': 25});
+      if (finalLoadReference >= 31)
+        brackets.add({'min': 31, 'max': 40, 'amount': 50});
+      if (finalLoadReference >= 41)
+        brackets.add({'min': 41, 'max': 50, 'amount': 50});
+
+      // For 51+, add additional ₱50 brackets for each 10 loads
+      if (finalLoadReference >= 51) {
+        int currentBracketStart = 51;
+        while (currentBracketStart <= finalLoadReference) {
+          brackets.add({
+            'min': currentBracketStart,
+            'max': currentBracketStart + 9,
+            'amount': 50
+          });
+          currentBracketStart += 10;
+        }
+      }
+
+      // Record ONE bonus entry for each bracket crossed
+      for (final bracket in brackets) {
+        final bonusAmount = bracket['amount']!;
+
         final employeeModel = EmployeeModel(
           empId: empId,
           docId: "",
           countId: 0,
-          currentCounter: 50, // 50php per bracket
+          currentCounter: bonusAmount,
           currentStocks: 0,
           itemId: menuOthCashInOutFunds,
           itemUniqueId:
@@ -1524,7 +1549,7 @@ Future<void> computeBonus(
           logBy: empIdGlobal,
           empName: empName,
           remarks:
-              'Auto generated $coverageDate $finalLoadReference Loads +P50.00',
+              'Auto generated $coverageDate $finalLoadReference Loads +P$bonusAmount.00',
           autoSalaryDate: Timestamp.fromDate(coverageDateTime),
         );
 
