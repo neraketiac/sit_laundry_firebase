@@ -279,6 +279,10 @@ void showDeliverOrCustomerPickupPaidUnpaid(
 
   // syncRepoToSelectedSmall(jobRepo);
   jobRepo.syncRepoToSelectedMin(jobRepo);
+
+  // Set "Nakuha na ni customer" checkbox to checked by default
+  jobRepo.selectedIsCustomerPickedUp = true;
+
   showDialog(
     context: context,
     builder: (BuildContext context) {
