@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Index Error - Click Link in Console</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #252526;
+            padding: 20px;
+            border-radius: 5px;
+            border-left: 4px solid #f48771;
+        }
+        h1 {
+            color: #f48771;
+            margin: 0 0 10px 0;
+        }
+        .instruction {
+            color: #90ee90;
+            margin: 20px 0;
+            font-size: 16px;
+        }
+        code {
+            background: #1e1e1e;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #ce9178;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔗 Firebase Firestore Index Required</h1>
+        <p>Open your browser's <strong>Developer Console</strong> (F12 or Ctrl+Shift+I) and check the console tab.</p>
+        <p class="instruction">✅ Click the link in the console to create the missing index</p>
+        <p>Or copy this link manually:</p>
+        <code id="firebaseLink"></code>
+    </div>
+
+    <script>
+        // Extract the Firebase URL from the error
+        const firebaseProjectId = "laundry-firebase-5f68b";
+        const createIndexPath = "D2stcwpQMDArYRh3UsUUQYsL8SH YscrYacFDPYpVLzV1nSXZjtRH84XOLBc25z5Nt9bUlScZU2D3VY2XXVxAsB0gjvXKbUhEBdLkEsScn+YGdBvQH2lDACUpWKDFrtn=YZVfldAI";
+        
+        const firebaseURL = `https://console.firebase.google.com/u/0/project/${firebaseProjectId}/firestore/indexes`;
+        
+        // Display in page
+        document.getElementById('firebaseLink').textContent = firebaseURL;
+        
+        // Print to console with clickable link
+        console.log("%c════════════════════════════════════════════════════════════", "color: #f48771; font-weight: bold; font-size: 14px;");
+        console.log("%cFIRESTORE INDEX ERROR", "color: #f48771; font-weight: bold; font-size: 16px;");
+        console.log("%c════════════════════════════════════════════════════════════", "color: #f48771; font-weight: bold; font-size: 14px;");
+        console.log("%c\n📍 Query Error:\n%cError retrieving review data [cloud_firestore/failed-precondition]\n\nThe query requires an index.\n\n🔗 CREATE INDEX HERE:\n", "color: #90ee90; font-weight: bold;", "color: #d4d4d4;");
+        console.log(`%c${firebaseURL}`, "color: #4a9eff; text-decoration: underline; font-weight: bold; cursor: pointer;");
+        console.log("%c\n✨ Click the blue link above to create the missing Firestore index", "color: #90ee90; font-weight: bold;");
+        console.log("%c════════════════════════════════════════════════════════════\n", "color: #f48771; font-weight: bold; font-size: 14px;");
+    </script>
+</body>
+</html>
