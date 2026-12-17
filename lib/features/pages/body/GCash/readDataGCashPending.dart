@@ -61,35 +61,27 @@ Widget readDataGCashPending() {
 
               // Different background when Pending Funds In is enabled (isPendingFundsUntilPaid = true)
               // Orange background shows from the start for pending funds, regardless of status
-              // Red background for failed supplies insertion
               final isPending = gRepo.isPendingFundsUntilPaid;
-              final hasFailedSupplies = gRepo.failedInsertSupplies;
 
               final cardBg = isSelected
                   ? (isDark
                       ? Colors.deepPurple.shade900
                       : Colors.deepPurple.shade100)
-                  : hasFailedSupplies
+                  : isPending
                       ? (isDark
-                          ? Colors.red.shade900.withValues(alpha: 0.4)
-                          : Colors.red.shade50)
-                      : isPending
-                          ? (isDark
-                              ? Colors.orange.shade900.withValues(alpha: 0.3)
-                              : Colors.orange.shade500)
-                          : (isDark ? const Color(0xFF1E1E2E) : Colors.white);
+                          ? Colors.orange.shade900.withValues(alpha: 0.3)
+                          : Colors.orange.shade500)
+                      : (isDark ? const Color(0xFF1E1E2E) : Colors.white);
 
               final borderCol = isSelected
                   ? Colors.deepPurple
-                  : hasFailedSupplies
-                      ? (isDark ? Colors.red.shade700 : Colors.red.shade300)
-                      : isPending
-                          ? (isDark
-                              ? Colors.orange.shade700
-                              : Colors.orange.shade300)
-                          : (isDark
-                              ? Colors.deepPurple.shade800
-                              : Colors.grey.shade300);
+                  : isPending
+                      ? (isDark
+                          ? Colors.orange.shade700
+                          : Colors.orange.shade300)
+                      : (isDark
+                          ? Colors.deepPurple.shade800
+                          : Colors.grey.shade300);
               final primaryText = isSelected
                   ? (isDark ? Colors.deepPurple.shade200 : Colors.deepPurple)
                   : (isDark ? Colors.white : Colors.black87);
@@ -791,11 +783,9 @@ Widget readDataGCashPending() {
                                   child: CircularProgressIndicator(
                                     value: gRepo.gCashStatus,
                                     strokeWidth: 4,
-                                    color: gRepo.failedInsertSupplies
-                                        ? Colors.red
-                                        : (isSelected
-                                            ? Colors.deepPurple
-                                            : Colors.deepPurple.shade300),
+                                    color: isSelected
+                                        ? Colors.deepPurple
+                                        : Colors.deepPurple.shade300,
                                     backgroundColor: Colors.grey.shade200,
                                   ),
                                 ),

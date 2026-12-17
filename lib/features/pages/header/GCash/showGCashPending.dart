@@ -181,11 +181,6 @@ void showGCashPending(BuildContext context) async {
       gRepo.gCashStatus = 0.75;
     }
 
-    // Set failedInsertSupplies = true before initial insert for Cash-In and Load
-    if ((isCashIn || isLoad) && !skipSuppliesThisSave) {
-      gRepo.failedInsertSupplies = true;
-    }
-
     // Step 1: Atomic Transaction - Insert GCash_Pending and SuppliesHist_Audit in same database
     final initialModel = gRepo.getModel()!;
     final gcashFirestore = FirebaseService.gcashPendingDoneFirestore;
@@ -359,7 +354,6 @@ void showGCashPending(BuildContext context) async {
 
           // Step 3: Remove insertion marker
           gRepo.remarks = gRepo.remarks.replaceAll(insertingMarker, '').trim();
-          gRepo.failedInsertSupplies = false;
           await databaseGCashPending.updateBool(gRepo.getModel()!);
 
           isGcashCredit = false;
@@ -418,7 +412,6 @@ void showGCashPending(BuildContext context) async {
 
           // Step 3: Remove insertion marker after successful supplies insert
           gRepo.remarks = gRepo.remarks.replaceAll(insertingMarker, '').trim();
-          gRepo.failedInsertSupplies = false;
           await databaseGCashPending.updateBool(gRepo.getModel()!);
 
           // Step 3b: Update main audit backend_tag to 'N' after successful supplies insert
@@ -510,7 +503,6 @@ void showGCashPending(BuildContext context) async {
         }
       } else {
         // skipSuppliesThisSave is true, so no supplies insertion needed
-        gRepo.failedInsertSupplies = false;
       }
     } else if (isCashOut && recordCashOutFeeInFunds) {
       // Cash-Out with fee recording enabled: record fee in Funds In

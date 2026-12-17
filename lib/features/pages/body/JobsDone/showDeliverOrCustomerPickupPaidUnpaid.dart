@@ -137,8 +137,9 @@ void showDeliverOrCustomerPickupPaidUnpaid(
           jobRepo.paidCashAmount = jobRepo.selectedFinalPrice;
           jobRepo.unpaid = false; // Mark as paid
 
-          // Set paidCash to true to trigger proper job save flow
-          jobRepo.paidCash = true;
+          // ⚠️ DO NOT set paidCash=true here - will be set after audit succeeds
+          jobRepo.selectedPaidCash =
+              true; // Keep selectedPaidCash for validation
 
           // AUTO-SKIP funds recording for staff salary deduction
           skipSuppliesThisJob = true;
@@ -147,33 +148,40 @@ void showDeliverOrCustomerPickupPaidUnpaid(
     }
     // ============ END STAFF SALARY DEDUCTION LOGIC ============
 
-    if (jobRepo.paidCash) {
-      // Step 1: Add marker to remarks
-      if (!jobRepo.remarks.contains(insertingMarker)) {
-        jobRepo.selectedRemarksVar.text =
-            '${jobRepo.selectedRemarksVar.text} $insertingMarker'.trim();
-        jobRepo.remarks = jobRepo.selectedRemarksVar.text;
-      }
+    if (jobRepo.selectedPaidCash || jobRepo.paidCash) {
+      final delta = jobRepo.paidCashAmount - previousPaidCash;
 
-      // Step 1b: Add skip recording remark if skip is enabled (before audit recording)
-      if (skipSuppliesThisJob) {
-        final skipRecordingRemark = 'Skip funds recording by $empIdGlobal';
-        if (!jobRepo.remarks.contains('Skip funds recording')) {
+      // ========================================================================
+      // ATOMIC TRANSACTION: AUDIT MUST SUCCEED BEFORE paidCash IS SET
+      // ========================================================================
+      if (delta > 0) {
+        // Step 0: Prepare remarks with markers (before audit)
+        if (!jobRepo.remarks.contains(insertingMarker)) {
           jobRepo.selectedRemarksVar.text =
-              '${jobRepo.selectedRemarksVar.text} $skipRecordingRemark'.trim();
+              '${jobRepo.selectedRemarksVar.text} $insertingMarker'.trim();
           jobRepo.remarks = jobRepo.selectedRemarksVar.text;
         }
-      }
 
-      // Step 2: Record audit and supplies (supplies recording can be skipped)
-      final delta = jobRepo.paidCashAmount - previousPaidCash;
-      if (delta > 0) {
+        if (skipSuppliesThisJob) {
+          final skipRecordingRemark = 'Skip funds recording by $empIdGlobal';
+          if (!jobRepo.remarks.contains('Skip funds recording')) {
+            jobRepo.selectedRemarksVar.text =
+                '${jobRepo.selectedRemarksVar.text} $skipRecordingRemark'
+                    .trim();
+            jobRepo.remarks = jobRepo.selectedRemarksVar.text;
+          }
+        }
+
+        // ════════════════════════════════════════════════════════════════════
+        // CRITICAL: Step 1 - RECORD AUDIT FIRST (MUST SUCCEED)
+        // If this fails, paidCash will NOT be set to true
+        // ════════════════════════════════════════════════════════════════════
         try {
           final cleanRemarks = jobRepo.selectedRemarksVar.text
               .replaceAll(insertingMarker, '')
               .trim();
 
-          // Record audit + supplies (audit is always recorded, supplies skipped if skipSuppliesThisJob=true)
+          // Record audit to job database atomically
           await recordCashPaymentSuppliesOnly(
             context,
             jobRepo,
@@ -184,70 +192,84 @@ void showDeliverOrCustomerPickupPaidUnpaid(
             skipSuppliesThisJob, // Pass skip flag - only skips supplies, not audit
           );
           debugPrint(
-              'Step 2: Audit and supplies recorded (skip=$skipSuppliesThisJob)');
+              '✅ Step 1 SUCCESS: Audit recorded atomically (skip=$skipSuppliesThisJob)');
         } catch (e) {
-          debugPrint('Step 2 failed: $e');
+          // AUDIT FAILED - DO NOT PROCEED WITH PAYMENT SAVE
+          debugPrint('❌ Step 1 FAILED: Audit recording failed: $e');
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Failed to record: $e'),
+                content:
+                    Text('❌ Audit recording failed - payment NOT recorded: $e'),
                 backgroundColor: Colors.red,
                 duration: const Duration(seconds: 5),
               ),
             );
           }
+          // Reset paidCash flag and return - do NOT save job
+          jobRepo.paidCash = false;
+          jobRepo.selectedPaidCash = false;
+          jobRepo.selectedRemarksVar.text = jobRepo.selectedRemarksVar.text
+              .replaceAll(insertingMarker, '')
+              .trim();
+          jobRepo.remarks = jobRepo.selectedRemarksVar.text;
           return;
         }
-      }
 
-      // Step 3: Remove marker from remarks
-      jobRepo.selectedRemarksVar.text = jobRepo.selectedRemarksVar.text
-          .replaceAll(insertingMarker, '')
-          .trim();
-      jobRepo.remarks = jobRepo.selectedRemarksVar.text;
+        // ════════════════════════════════════════════════════════════════════
+        // ONLY IF AUDIT SUCCEEDED: Set paidCash and proceed with job save
+        // ════════════════════════════════════════════════════════════════════
+        jobRepo.paidCash = true;
 
-      // Step 4: Set requestForAdmin = true and save job with marker to Firestore
-      jobRepo.requestForAdmin = true;
-      try {
-        await callDatabaseUpdateJob(context, jobRepo.jobModelData);
-        debugPrint('Step 4: Job saved with requestForAdmin=true and marker');
-      } catch (e) {
-        debugPrint('Step 4 failed: $e');
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('Failed to update job payment'),
-              backgroundColor: Colors.red,
-            ),
-          );
+        // Step 2: Remove marker from remarks
+        jobRepo.selectedRemarksVar.text = jobRepo.selectedRemarksVar.text
+            .replaceAll(insertingMarker, '')
+            .trim();
+        jobRepo.remarks = jobRepo.selectedRemarksVar.text;
+
+        // Step 3: Set requestForAdmin = true and save job with marker to Firestore
+        jobRepo.requestForAdmin = true;
+        try {
+          await callDatabaseUpdateJob(context, jobRepo.jobModelData);
+          debugPrint('✅ Step 3 SUCCESS: Job saved with requestForAdmin=true');
+        } catch (e) {
+          debugPrint('❌ Step 3 FAILED: $e');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Failed to update job payment'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+          rethrow;
         }
-        rethrow;
-      }
 
-      // Step 5: Set requestForAdmin = false and save job without marker to Firestore
-      jobRepo.requestForAdmin = false;
-      try {
-        await callDatabaseUpdateJob(context, jobRepo.jobModelData);
-        debugPrint(
-            'Step 5: Job saved with requestForAdmin=false - flow completed');
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Payment recorded successfully'),
-              backgroundColor: Colors.green,
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
-      } catch (e) {
-        debugPrint('Step 5 failed: $e');
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('Failed to finalize payment'),
-              backgroundColor: Colors.red,
-            ),
-          );
+        // Step 4: Set requestForAdmin = false and save job without marker to Firestore
+        jobRepo.requestForAdmin = false;
+        try {
+          await callDatabaseUpdateJob(context, jobRepo.jobModelData);
+          debugPrint(
+              '✅ Step 4 SUCCESS: Job saved with requestForAdmin=false - PAYMENT COMPLETE');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('✅ Payment recorded successfully with audit log'),
+                backgroundColor: Colors.green,
+                duration: Duration(seconds: 2),
+              ),
+            );
+          }
+        } catch (e) {
+          debugPrint('❌ Step 4 FAILED: $e');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Failed to finalize payment'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
         }
       }
     } else {

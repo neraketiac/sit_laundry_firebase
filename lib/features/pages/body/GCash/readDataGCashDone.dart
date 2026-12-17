@@ -344,9 +344,7 @@ class _GCashDoneWidgetState extends State<_GCashDoneWidget> {
                     '${gRepo.itemName} : ${DateFormat('MM/dd hh:mm a').format(gRepo.logDate.toDate())} : ${gRepo.logBy} : ${gRepo.remarks}',
                     style: TextStyle(
                       fontSize: 10,
-                      color: gRepo.failedInsertSupplies
-                          ? Colors.red
-                          : secondaryText,
+                      color: secondaryText,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
